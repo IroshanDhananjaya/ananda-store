@@ -71,6 +71,8 @@ export type Order = {
   territory: string;
   /** ISO date the goods are needed by (order sheet's "Required Date"); empty = not given */
   requiredDate: string;
+  /** Reference number for the order (e.g. Raigam's order ref), added after the order is made; "" = none yet */
+  referenceNo: string;
 };
 
 /**
@@ -400,7 +402,7 @@ export type Result = { ok: true; id?: string; notes?: string[] } | { ok: false; 
 export type ItemInput = Omit<Item, "id">;
 export type LocationInput = Omit<StoreLocation, "id">;
 export type StockInput = Omit<StockRecord, "id">;
-export type OrderInput = Omit<Order, "id" | "orderId" | "postedToStock" | "totalBillAmount">;
+export type OrderInput = Omit<Order, "id" | "orderId" | "postedToStock" | "totalBillAmount" | "referenceNo">;
 /** One payment per Raigam bill */
 export type OrderPayment = Pick<Order, "paymentMethod" | "paidDate" | "chequeNumber" | "chequeDepositDate" | "paymentReference">;
 /** A Raigam invoice on an order: not known when the order is made, entered once it comes */

@@ -69,7 +69,7 @@ export function OrdersPage() {
     .filter((o) => status === "all" || statusOf(o) === status || (status === "Received" && statusOf(o) === "Partial"))
     .filter((o) =>
       includesText(
-        [o.orderId, ...invoicesOf(o).flatMap((i) => [i.invoiceNumber, i.poNumber, i.company, i.chequeNumber, i.paymentReference]), o.chequeNumber, o.paymentReference],
+        [o.orderId, o.referenceNo, ...invoicesOf(o).flatMap((i) => [i.invoiceNumber, i.poNumber, i.company, i.chequeNumber, i.paymentReference]), o.chequeNumber, o.paymentReference],
         query,
       ),
     )
@@ -118,7 +118,7 @@ export function OrdersPage() {
 
       <Card>
         <Toolbar>
-          <SearchInput placeholder="Search order, invoice, PO or cheque no." value={query} onChange={(e) => setQuery(e.target.value)} />
+          <SearchInput placeholder="Search order, reference, invoice, PO or cheque no." value={query} onChange={(e) => setQuery(e.target.value)} />
           <DateRangePicker value={range} onChange={setRange} />
           <Select value={dateBy} onChange={(e) => setDateBy(e.target.value as DateBy)} className="h-9 sm:w-44" aria-label="Which date to use">
             <option value="order">By order date</option>
@@ -181,7 +181,10 @@ export function OrdersPage() {
             {rows.length === 0 && <EmptyRow colSpan={10}>No orders found.</EmptyRow>}
             {pager.pageRows.map((o) => (
               <TR key={o.id} className={cn("cursor-pointer", depositSoon(o) && "bg-amber-50/60")} onClick={() => router.push(`/orders/${o.id}`)}>
-                <TD className="font-semibold text-brand-700">{o.orderId}</TD>
+                <TD className="font-semibold text-brand-700">
+                  {o.orderId}
+                  {o.referenceNo && <span className="block text-xs font-normal text-slate-500">Ref {o.referenceNo}</span>}
+                </TD>
                 <TD className="max-w-52 whitespace-normal">
                   {invoiceNumbersOf(o, orderInvoices) || <span className="text-slate-400">—</span>}
                   {invoicesOf(o).length > 1 && <span className="block text-xs text-slate-500">{invoicesOf(o).length} invoices</span>}

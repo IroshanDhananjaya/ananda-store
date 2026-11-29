@@ -121,6 +121,8 @@ export type Actions = {
   createOrder: (input: OrderInput, lines: OrderLineInput[]) => Result;
   updateOrder: (id: string, input: OrderInput, lines: OrderLineInput[]) => Result;
   deleteOrder: (id: string) => Result;
+  /** Set or clear the order's reference number; works on posted orders too */
+  setOrderReference: (id: string, referenceNo: string) => Result;
   /** Record how a Raigam bill was paid; works on posted orders too */
   payOrder: (id: string, payment: OrderPayment) => Result;
   /**
@@ -249,6 +251,7 @@ export const ACTION_NAMES = [
   "createOrder",
   "updateOrder",
   "deleteOrder",
+  "setOrderReference",
   "payOrder",
   "payOrderInvoice",
   "saveOrderInvoice",
@@ -905,7 +908,7 @@ export const createCore =
       // A new order has no Raigam invoices yet: they're added when the goods come
       const orderId = nextOrderId(orders);
       const newLines: OrderItem[] = lines.map((l) => ({ ...cleanLine(l), invoiceId: "", invoicedQty: 0, id: newId(), orderId }));
-      const order = totalled({ ...cleanOrder(input), id: newId(), orderId, totalBillAmount: 0, postedToStock: false }, [], newLines);
+      const order = totalled({ ...cleanOrder(input), id: newId(), orderId, totalBillAmount: 0, postedToStock: false, referenceNo: "" }, [], newLines);
       set((s) => ({ orders: [...s.orders, order], orderItems: [...s.orderItems, ...newLines] }));
       return ok(order.id);
     },
@@ -945,6 +948,14 @@ export const createCore =
         orderItems: s.orderItems.filter((l) => l.orderId !== order.orderId),
       }));
       return ok();
+    },
+    setOrderReference: (id, referenceNo) => {
+      const order = get().orders.find((o) => o.id === id);
+      if (!order) return fail("Order not found.");
+      const ref = referenceNo.trim();
+      if (ref.length > 100) return fail("Reference number is too long (100 characters at most).");
+      set((s) => ({ orders: s.orders.map((o) => (o.id === id ? { ...o, referenceNo: ref } : o)) }));
+      return ok(id);
     },
     payOrder: (id, payment) => {
       // Raigam is usually paid after the load is in stock, so posted orders are allowed
@@ -1290,6 +1301,7 @@ export const createCore =
           postedToStock: true,
           territory: "",
           requiredDate: "",
+          referenceNo: "",
         },
         invoices,
         lines,

@@ -670,6 +670,7 @@ function InvoicesPage({
             period={sheetIds && sheetIds.some((id) => !live.some((s) => s.id === id)) ? `${period} + bills from other days` : period}
             route={route}
             storeName={shop?.shopName}
+            keepOrder={!!sheetIds}
           />
         ))}
 

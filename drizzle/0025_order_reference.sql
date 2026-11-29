@@ -1,0 +1,1 @@
+ALTER TABLE "orders" ADD COLUMN "reference_no" text DEFAULT '' NOT NULL;

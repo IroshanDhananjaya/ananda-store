@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Printer, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Plus, Printer, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/form";
@@ -18,6 +18,7 @@ const tick = "size-4 cursor-pointer rounded accent-brand-600 pointer-coarse:size
  * Pick the bills for the printed cash sheet. It starts with the bills in the list, all ticked;
  * untick the ones not going out, and add bills from other days that go on the same lorry
  * (e.g. a bill of the 14th delivered with the 11th's). The sheet groups them by date.
+ * Within a day, the arrows move a bill up or down; the sheet prints in that order.
  */
 export function CashSheetDialog({
   open,
@@ -59,16 +60,18 @@ function Picker({
 }) {
   const shopMap = useShopMap();
   const dues = useSaleDues();
-  /** Bills listed in the box: the list's, then any added */
-  const [listed, setListed] = useState<Sale[]>(inList);
+  const order = (a: Sale, b: Sale) => dateOf(a).localeCompare(dateOf(b)) || (a.invoiceNo || a.saleNo).localeCompare(b.invoiceNo || b.saleNo);
+  /** Bills listed in the box, in sheet order within each day: the list's, then any added */
+  const [listed, setListed] = useState<Sale[]>(() => [...inList].sort(order));
   const [ticked, setTicked] = useState<Set<string>>(() => new Set(inList.map((s) => s.id)));
   const [addDate, setAddDate] = useState("");
   const [query, setQuery] = useState("");
 
   const listedIds = new Set(listed.map((s) => s.id));
-  const order = (a: Sale, b: Sale) => dateOf(a).localeCompare(dateOf(b)) || (a.invoiceNo || a.saleNo).localeCompare(b.invoiceNo || b.saleNo);
-  const days = [...Map.groupBy([...listed].sort(order), dateOf)];
-  const chosen = listed.filter((s) => ticked.has(s.id));
+  // Days oldest first; within a day, the order set with the arrows
+  const days = [...Map.groupBy(listed, dateOf)].sort(([a], [b]) => a.localeCompare(b));
+  const chosen = days.flatMap(([, bills]) => bills).filter((s) => ticked.has(s.id));
+  const reordered = listed.some((s, i, all) => i > 0 && dateOf(all[i - 1]) === dateOf(s) && order(all[i - 1], s) > 0);
   const chosenTotal = chosen.reduce((sum, s) => sum + (dues.get(s.id)?.total ?? 0), 0);
 
   // Bills to add: on the day picked, or matching the search (bill no., Raigam no., store), not listed yet
@@ -90,12 +93,25 @@ function Picker({
     });
 
   function add(bills: Sale[]) {
-    setListed((l) => [...l, ...bills]);
+    // Each goes to the end of its day
+    setListed((l) => [...l, ...[...bills].sort(order)]);
     setTick(
       bills.map((s) => s.id),
       true,
     );
   }
+
+  /** Swap a bill with the one above (-1) or below (+1) it on the same day */
+  function move(s: Sale, step: -1 | 1) {
+    setListed((l) => {
+      const sameDay = l.filter((x) => dateOf(x) === dateOf(s));
+      const other = sameDay[sameDay.indexOf(s) + step];
+      if (!other) return l;
+      return l.map((x) => (x === s ? other : x === other ? s : x));
+    });
+  }
+
+  const arrow = "rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:pointer-events-none disabled:opacity-30 pointer-coarse:p-1.5";
 
   const billLine = (s: Sale) => (
     <>
@@ -115,6 +131,11 @@ function Picker({
             On the sheet <span className="font-normal text-slate-500">· {chosen.length} of {listed.length} bills ticked</span>
           </h3>
           <div className="flex gap-1">
+            {reordered && (
+              <Button variant="ghost" size="sm" onClick={() => setListed((l) => [...l].sort(order))} title="Put the bills back in invoice order">
+                Reset order
+              </Button>
+            )}
             <Button variant="ghost" size="sm" onClick={() => setTick([...listedIds], true)}>
               Tick all
             </Button>
@@ -154,10 +175,20 @@ function Picker({
                       {dayTicked}/{bills.length}
                     </span>
                   </label>
-                  {bills.map((s) => (
+                  {bills.map((s, i) => (
                     <div key={s.id} className={cn("flex items-center gap-2.5 border-b border-slate-100 px-3 py-2 text-[13px] last:border-b-0", !ticked.has(s.id) && "opacity-50")}>
                       <input type="checkbox" className={tick} checked={ticked.has(s.id)} onChange={(e) => setTick([s.id], e.target.checked)} aria-label={`On the sheet: ${s.saleNo}`} />
                       {billLine(s)}
+                      {bills.length > 1 && (
+                        <span className="flex shrink-0">
+                          <button type="button" onClick={() => move(s, -1)} disabled={i === 0} className={arrow} aria-label={`Move ${s.saleNo} up`} title="Move up">
+                            <ChevronUp className="size-4" />
+                          </button>
+                          <button type="button" onClick={() => move(s, 1)} disabled={i === bills.length - 1} className={arrow} aria-label={`Move ${s.saleNo} down`} title="Move down">
+                            <ChevronDown className="size-4" />
+                          </button>
+                        </span>
+                      )}
                       {!inList.some((x) => x.id === s.id) && (
                         <button
                           type="button"
@@ -216,7 +247,7 @@ function Picker({
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={() => onPrint([...chosen].sort(order).map((s) => s.id))} disabled={chosen.length === 0}>
+        <Button onClick={() => onPrint(chosen.map((s) => s.id))} disabled={chosen.length === 0}>
           <Printer /> Print cash sheet ({chosen.length})
         </Button>
       </div>

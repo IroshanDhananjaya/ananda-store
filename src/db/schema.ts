@@ -80,6 +80,8 @@ export const orders = pgTable("orders", {
   territory: text().notNull().default(""),
   /** Order sheet's "Required Date": when the goods are needed */
   requiredDate: date({ mode: "string" }),
+  /** Reference number for the order (e.g. Raigam's order ref), added after the order is made; "" = none yet */
+  referenceNo: text().notNull().default(""),
 }, () => [noApiAccess()]).enableRLS();
 
 /** A Raigam invoice an order's goods came on: one order can come on several, each with its own discount */

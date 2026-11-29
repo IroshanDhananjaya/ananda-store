@@ -30,6 +30,7 @@ export function CashSheet({
   period,
   route,
   storeName,
+  keepOrder,
 }: {
   /** Bills to list (cancelled bills left out) */
   sales: Sale[];
@@ -38,12 +39,16 @@ export function CashSheet({
   period: string;
   route?: Route;
   storeName?: string;
+  /** Picked in the cash sheet dialog: keep each day's bills in the order given there */
+  keepOrder?: boolean;
 }) {
   const shopMap = useShopMap();
   const dues = useSaleDues();
 
-  // Oldest day first; within a day, in invoice order like Raigam's list
-  const rows = [...sales].sort((a, b) => dateOf(a).localeCompare(dateOf(b)) || (a.invoiceNo || a.saleNo).localeCompare(b.invoiceNo || b.saleNo));
+  // Oldest day first; within a day, in invoice order like Raigam's list (or as arranged in the dialog)
+  const rows = [...sales].sort(
+    (a, b) => dateOf(a).localeCompare(dateOf(b)) || (keepOrder ? 0 : (a.invoiceNo || a.saleNo).localeCompare(b.invoiceNo || b.saleNo)),
+  );
   const days = [...Map.groupBy(rows, dateOf)];
   // More than one day: each day's bills under its own heading, with that day's total
   const multiDay = days.length > 1;

@@ -19,9 +19,10 @@ import { cn, formatDate, formatMoney, daysUntil, formatQty, invoiceTotals, lineS
 import { AddInvoiceItemsDialog, invoiceName, OrderInvoiceDialog, PostToStockDialog, ReceiveOrderDialog } from "./order-dialogs";
 import { ChequeDepositDate, ChequeDepositPanel, OrderPaymentDetails, OrderPaymentSummary, PayOrderDialog } from "./order-payment";
 import { OrderNotFound } from "./order-pages";
+import { OrderReferenceDialog } from "./order-reference";
 import { ReceiveCheckSheet } from "./receive-check-sheet";
 
-type Dialog = "receive" | "post" | "reverse" | "delete" | "pay" | "invoice" | "items";
+type Dialog = "receive" | "post" | "reverse" | "delete" | "pay" | "invoice" | "items" | "reference";
 /** Items shown: all, one invoice's, the missing ones, or the ones that came without being ordered */
 type ItemFilter = "all" | "missing" | "extra" | `inv:${string}`;
 
@@ -268,6 +269,20 @@ export function OrderDetail({ id }: { id: string }) {
           <Card>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-3 lg:grid-cols-4">
               <Detail label="Order Date">{formatDate(order.orderDate)}</Detail>
+              <Detail label="Reference No.">
+                <span className="flex items-center gap-1.5">
+                  {order.referenceNo ? <span className="break-all">{order.referenceNo}</span> : <span className="font-normal text-slate-400">Not added</span>}
+                  <button
+                    type="button"
+                    onClick={() => dialog.open("reference")}
+                    className="inline-flex items-center gap-1 rounded px-1 text-xs font-medium text-brand-700 hover:bg-brand-50 hover:text-brand-800 [&_svg]:size-3.5"
+                    aria-label={order.referenceNo ? "Edit reference number" : "Add reference number"}
+                    title={order.referenceNo ? "Edit reference number" : "Add reference number"}
+                  >
+                    {order.referenceNo ? <Pencil /> : <><Plus /> Add</>}
+                  </button>
+                </span>
+              </Detail>
               {order.requiredDate && <Detail label="Required Date">{formatDate(order.requiredDate)}</Detail>}
               {order.territory && <Detail label="Territory">{order.territory}</Detail>}
               <Detail label="Order Received Date">{formatDate(order.receivedDate)}</Detail>
@@ -561,6 +576,7 @@ export function OrderDetail({ id }: { id: string }) {
       <ReceiveCheckSheet orderRef={order.orderId} orderDate={order.orderDate} requiredDate={order.requiredDate} lines={lines} />
 
       <ReceiveOrderDialog order={order} lines={lines} open={dialog.target === "receive"} onClose={dialog.close} />
+      <OrderReferenceDialog order={order} open={dialog.target === "reference"} onClose={dialog.close} />
       <PayOrderDialog
         order={order}
         invoice={payInvoice}
