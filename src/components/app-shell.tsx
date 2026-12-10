@@ -3,6 +3,7 @@
 import {
   ArchiveRestore,
   CalendarDays,
+  CalendarRange,
   Camera,
   ChevronDown,
   ClipboardList,
@@ -95,6 +96,7 @@ const nav: NavGroup[] = [
     id: "reports",
     title: "Reports",
     items: [
+      { href: "/daily-report", label: "Daily Report", icon: CalendarRange },
       { href: "/profit", label: "Profit", icon: TrendingUp },
       { href: "/top-items", label: "Top Selling Items", icon: Trophy },
     ],

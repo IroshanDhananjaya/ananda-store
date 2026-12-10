@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ProfitFigures } from "@/lib/profit";
 import { formatCompact, formatMoney } from "@/lib/utils";
 
-// Single-series column chart of monthly net profit. Polarity is encoded twice:
+// Single-series column chart of net profit per month (Profit page) or per day (Daily Report). Polarity is encoded twice:
 // above/below the zero baseline AND blue (profit) / red (loss) - validated pair.
 const COLORS = {
   profit: "#2a78d6",
@@ -15,7 +15,6 @@ const COLORS = {
   secondary: "#52514e",
   primary: "#0b0b0b",
 };
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const HEIGHT = 240;
 const M = { top: 22, right: 8, bottom: 28, left: 48 };
 
@@ -53,15 +52,21 @@ function useWidth() {
 
 export function NetProfitChart({
   data,
-  year,
+  labels,
+  titles,
+  ariaLabel,
   selected,
   onSelect,
 }: {
-  data: ProfitFigures[];
-  year: number;
-  /** 1-12, or null for the whole year */
+  data: Pick<ProfitFigures, "net" | "sales" | "gross" | "expenses">[];
+  /** Short label under each column, e.g. "Jan" or "9" */
+  labels: string[];
+  /** Full name of each column for the tooltip, e.g. "January 2026" */
+  titles: string[];
+  ariaLabel: string;
+  /** Index of the selected column, or null for none */
   selected: number | null;
-  onSelect: (month: number | null) => void;
+  onSelect: (index: number | null) => void;
 }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
@@ -73,19 +78,21 @@ export function NetProfitChart({
   const plotW = Math.max(0, width - M.left - M.right);
   const plotH = HEIGHT - M.top - M.bottom;
   const y = (v: number) => M.top + ((hi - v) / (hi - lo || 1)) * plotH;
-  const band = plotW / 12;
+  const band = plotW / Math.max(1, data.length);
+  // Too narrow for every label (e.g. 31 days on a phone): label every 2nd, 3rd… column
+  const labelEvery = Math.max(1, Math.ceil(28 / Math.max(1, band)));
   const barW = Math.min(24, band * 0.56);
   const zero = y(0);
 
-  // Label sparingly: the selected month, else the best month
+  // Label sparingly: the selected column, else the best one
   const labelled =
-    selected !== null ? selected - 1 : values.some((v) => v !== 0) ? values.indexOf(Math.max(...values)) : -1;
+    selected !== null ? selected : values.some((v) => v !== 0) ? values.indexOf(Math.max(...values)) : -1;
   const hovered = hover !== null ? data[hover] : null;
 
   return (
     <div ref={ref} className="relative w-full" style={{ height: HEIGHT }}>
       {width > 0 && (
-        <svg width={width} height={HEIGHT} role="img" aria-label={`Net profit by month, ${year}`} className="block overflow-visible">
+        <svg width={width} height={HEIGHT} role="img" aria-label={ariaLabel} className="block overflow-visible">
           {ticks.map((t) => (
             <g key={t}>
               <line x1={M.left} x2={width - M.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? COLORS.baseline : COLORS.grid} strokeWidth={1} />
@@ -98,7 +105,7 @@ export function NetProfitChart({
           {data.map((d, i) => {
             const cx = M.left + band * i + band / 2;
             const has = d.net !== 0;
-            const dim = (selected !== null && selected !== i + 1) || (hover !== null && hover !== i);
+            const dim = (selected !== null && selected !== i) || (hover !== null && hover !== i);
             return (
               <g key={i}>
                 {has && (
@@ -121,10 +128,12 @@ export function NetProfitChart({
                     {formatCompact(d.net)}
                   </text>
                 )}
-                <text x={cx} y={HEIGHT - 8} textAnchor="middle" fontSize={11} fill={selected === i + 1 ? COLORS.primary : COLORS.muted} fontWeight={selected === i + 1 ? 600 : 400}>
-                  {MONTHS[i]}
-                </text>
-                {/* Hit target: the whole month column, bigger than the bar */}
+                {(i % labelEvery === 0 || selected === i) && (
+                  <text x={cx} y={HEIGHT - 8} textAnchor="middle" fontSize={11} fill={selected === i ? COLORS.primary : COLORS.muted} fontWeight={selected === i ? 600 : 400}>
+                    {labels[i]}
+                  </text>
+                )}
+                {/* Hit target: the whole column, bigger than the bar */}
                 <rect
                   x={M.left + band * i}
                   y={M.top}
@@ -134,16 +143,16 @@ export function NetProfitChart({
                   className="cursor-pointer outline-none"
                   tabIndex={0}
                   role="button"
-                  aria-label={`${MONTHS[i]} ${year}: net ${d.net < 0 ? `loss ${formatMoney(-d.net)}` : `profit ${formatMoney(d.net)}`}. ${selected === i + 1 ? "Selected" : "Select month"}`}
+                  aria-label={`${titles[i]}: net ${d.net < 0 ? `loss ${formatMoney(-d.net)}` : `profit ${formatMoney(d.net)}`}. ${selected === i ? "Selected" : "Select"}`}
                   onPointerEnter={() => setHover(i)}
                   onPointerLeave={() => setHover(null)}
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
-                  onClick={() => onSelect(selected === i + 1 ? null : i + 1)}
+                  onClick={() => onSelect(selected === i ? null : i)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      onSelect(selected === i + 1 ? null : i + 1);
+                      onSelect(selected === i ? null : i);
                     }
                   }}
                 />
@@ -161,9 +170,7 @@ export function NetProfitChart({
             top: 0,
           }}
         >
-          <p className="text-slate-500">
-            {MONTHS[hover]} {year}
-          </p>
+          <p className="text-slate-500">{titles[hover]}</p>
           <p className="mt-0.5 flex items-center gap-2">
             <span className="h-0.5 w-3 rounded" style={{ background: hovered.net >= 0 ? COLORS.profit : COLORS.loss }} aria-hidden />
             <span className="text-sm font-semibold text-slate-900 tabular-nums">

@@ -124,7 +124,14 @@ export function ProfitPage() {
           }
         />
         <div className="px-3 pt-4 pb-2 sm:px-5">
-          <NetProfitChart data={monthly} year={year} selected={month} onSelect={setMonth} />
+          <NetProfitChart
+            data={monthly}
+            labels={MONTHS.map((m) => m.slice(0, 3))}
+            titles={MONTHS.map((m) => `${m} ${year}`)}
+            ariaLabel={`Net profit by month, ${year}`}
+            selected={month === null ? null : month - 1}
+            onSelect={(i) => setMonth(i === null ? null : i + 1)}
+          />
         </div>
       </Card>
 
